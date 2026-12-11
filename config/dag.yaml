@@ -1,0 +1,10 @@
+# Nodos de la capa bronze. Cada tabla tiene su carpeta en data/raw/<tabla>/
+# con lotes mensuales en CSV gzip. El orquestador descubre los archivos y
+# carga solo los que cambiaron (control en bronze.cargas).
+bronze:
+  - tabla: tiendas
+  - tabla: productos
+  - tabla: clientes
+  - tabla: ventas
+  - tabla: inventario
+  - tabla: devoluciones
