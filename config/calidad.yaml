@@ -1,0 +1,346 @@
+# Chequeos declarativos de calidad. Cada entrada se traduce a una consulta
+# que cuenta filas malas; fallas > 0 => chequeo en FAIL y `make calidad`
+# termina con código != 0. severidad=critica|alta|media|baja es informativa.
+#
+# tipos: no_vacio, unicidad, no_nulos, rango, aceptados, integridad,
+#        fecha_no_futura, frescura, volumen
+
+# ---------------------------------------------------------------- bronze
+- id: B01
+  tipo: no_vacio
+  tabla: bronze.ventas
+  severidad: critica
+  descripcion: bronze.ventas tiene lineas cargadas
+
+- id: B02
+  tipo: no_vacio
+  tabla: bronze.clientes
+  severidad: critica
+  descripcion: bronze.clientes tiene filas
+
+- id: B03
+  tipo: no_nulos
+  tabla: bronze.ventas
+  columnas: [venta_id, fecha, tienda_id, producto_id, cliente_id]
+  severidad: alta
+  descripcion: las columnas clave llegan presentes desde el origen
+
+- id: B04
+  tipo: unicidad
+  tabla: bronze.cargas
+  columnas: [archivo]
+  severidad: critica
+  descripcion: cada archivo aparece una sola vez en la tabla de control
+
+- id: B05
+  tipo: no_vacio
+  tabla: bronze.cargas
+  severidad: alta
+  descripcion: hay al menos una carga registrada
+
+# ---------------------------------------------------------------- silver
+- id: S01
+  tipo: unicidad
+  tabla: silver.clientes
+  columnas: [cliente_id]
+  severidad: critica
+  descripcion: clientes deduplicados por clave
+
+- id: S02
+  tipo: unicidad
+  tabla: silver.productos
+  columnas: [producto_id]
+  severidad: critica
+  descripcion: productos deduplicados por clave
+
+- id: S03
+  tipo: unicidad
+  tabla: silver.tiendas
+  columnas: [tienda_id]
+  severidad: critica
+  descripcion: tiendas deduplicadas por clave
+
+- id: S04
+  tipo: unicidad
+  tabla: silver.ventas
+  columnas: [venta_id, linea_id]
+  severidad: critica
+  descripcion: una fila por linea de venta
+
+- id: S05
+  tipo: no_nulos
+  tabla: silver.ventas
+  columnas: [venta_id, linea_id, fecha, tienda_id, producto_id, cliente_id, total]
+  severidad: critica
+  descripcion: lineas de venta con claves y monto completos
+
+- id: S06
+  tipo: rango
+  tabla: silver.ventas
+  columna: total
+  min: 0
+  severidad: alta
+  descripcion: no quedan montos negativos en silver
+
+- id: S07
+  tipo: rango
+  tabla: silver.ventas
+  columna: cantidad
+  min: 1
+  severidad: alta
+  descripcion: cantidades positivas
+
+- id: S08
+  tipo: aceptados
+  tabla: silver.productos
+  columna: categoria
+  valores: [Alimentos, Bebidas, Limpieza, Cuidado Personal, Hogar, Electrónica, Ferretería, Juguetería]
+  severidad: alta
+  descripcion: categorias normalizadas al catalogo canonico
+
+- id: S09
+  tipo: integridad
+  tabla: silver.ventas
+  columna: tienda_id
+  referencia: silver.tiendas.tienda_id
+  severidad: critica
+  descripcion: toda venta apunta a una tienda existente
+
+- id: S10
+  tipo: integridad
+  tabla: silver.ventas
+  columna: producto_id
+  referencia: silver.productos.producto_id
+  severidad: critica
+  descripcion: toda venta apunta a un producto existente
+
+- id: S11
+  tipo: integridad
+  tabla: silver.ventas
+  columna: cliente_id
+  referencia: silver.clientes.cliente_id
+  severidad: critica
+  descripcion: toda venta apunta a un cliente existente
+
+- id: S12
+  tipo: fecha_no_futura
+  tabla: silver.ventas
+  columna: fecha
+  severidad: alta
+  descripcion: silver no contiene fechas futuras (van a rechazos)
+
+- id: S13
+  tipo: fecha_no_futura
+  tabla: silver.devoluciones
+  columna: fecha
+  severidad: alta
+  descripcion: devoluciones sin fechas futuras
+
+- id: S14
+  tipo: unicidad
+  tabla: silver.inventario
+  columnas: [fecha_corte, tienda_id, producto_id]
+  severidad: alta
+  descripcion: un snapshot por corte, tienda y producto
+
+- id: S15
+  tipo: no_nulos
+  tabla: silver.clientes
+  columnas: [cliente_id, nombre]
+  severidad: media
+  descripcion: clientes con identificacion minima
+
+- id: S16
+  tipo: aceptados
+  tabla: silver.devoluciones
+  columna: motivo
+  valores: [Producto defectuoso, Talla incorrecta, No era lo esperado, Cambio de opinión, Error de cobro]
+  severidad: media
+  descripcion: motivos de devolucion dentro del catalogo
+
+# ---------------------------------------------------------------- gold
+- id: G01
+  tipo: unicidad
+  tabla: gold.dim_tienda
+  columnas: [tienda_id]
+  severidad: critica
+  descripcion: dimension tienda con grano declarado
+
+- id: G02
+  tipo: unicidad
+  tabla: gold.dim_producto
+  columnas: [producto_id]
+  severidad: critica
+  descripcion: dimension producto con grano declarado
+
+- id: G03
+  tipo: unicidad
+  tabla: gold.dim_cliente
+  columnas: [cliente_id]
+  severidad: critica
+  descripcion: dimension cliente con grano declarado
+
+- id: G04
+  tipo: unicidad
+  tabla: gold.fct_ventas
+  columnas: [venta_id, linea_id]
+  severidad: critica
+  descripcion: grano de la tabla de hechos sin duplicados
+
+- id: G05
+  tipo: no_nulos
+  tabla: gold.fct_ventas
+  columnas: [venta_id, fecha, tienda_id, producto_id, cliente_id, total, margen]
+  severidad: critica
+  descripcion: hechos completos
+
+- id: G06
+  tipo: rango
+  tabla: gold.fct_ventas
+  columna: total
+  min: 0
+  severidad: alta
+  descripcion: importes no negativos en gold
+
+- id: G07
+  tipo: rango
+  tabla: gold.fct_ventas
+  columna: cantidad
+  min: 1
+  severidad: alta
+  descripcion: cantidades validas en gold
+
+- id: G08
+  tipo: integridad
+  tabla: gold.fct_ventas
+  columna: tienda_id
+  referencia: gold.dim_tienda.tienda_id
+  severidad: critica
+  descripcion: integridad referencial ventas -> tienda
+
+- id: G09
+  tipo: integridad
+  tabla: gold.fct_ventas
+  columna: producto_id
+  referencia: gold.dim_producto.producto_id
+  severidad: critica
+  descripcion: integridad referencial ventas -> producto
+
+- id: G10
+  tipo: integridad
+  tabla: gold.fct_ventas
+  columna: cliente_id
+  referencia: gold.dim_cliente.cliente_id
+  severidad: critica
+  descripcion: integridad referencial ventas -> cliente
+
+- id: G11
+  tipo: integridad
+  tabla: gold.fct_devoluciones
+  columna: venta_id
+  referencia: gold.fct_ventas.venta_id
+  severidad: alta
+  descripcion: toda devolucion referencia una venta existente
+
+- id: G12
+  tipo: integridad
+  tabla: gold.fct_devoluciones
+  columna: tienda_id
+  referencia: gold.dim_tienda.tienda_id
+  severidad: alta
+  descripcion: integridad referencial devoluciones -> tienda
+
+- id: G13
+  tipo: frescura
+  tabla: gold.fct_ventas
+  columna: fecha
+  max_dias: 60
+  severidad: critica
+  descripcion: la ultima venta no tiene mas de 60 dias de antiguedad
+
+- id: G14
+  tipo: volumen
+  tabla: gold.fct_ventas
+  variacion_max_pct: 60
+  severidad: alta
+  descripcion: las lineas por mes no varian mas de 60% contra el mes anterior
+
+- id: G15
+  tipo: no_vacio
+  tabla: gold.fct_ventas
+  severidad: critica
+  descripcion: la tabla de hechos tiene filas
+
+- id: G16
+  tipo: unicidad
+  tabla: gold.kpi_cliente_rfm
+  columnas: [cliente_id]
+  severidad: critica
+  descripcion: una fila RFM por cliente
+
+- id: G17
+  tipo: rango
+  tabla: gold.kpi_cliente_rfm
+  columna: monetario
+  min: 0
+  severidad: alta
+  descripcion: monetario no negativo
+
+- id: G18
+  tipo: rango
+  tabla: gold.kpi_cliente_rfm
+  columna: r_score
+  min: 1
+  max: 5
+  severidad: alta
+  descripcion: scores R en el rango 1..5
+
+- id: G19
+  tipo: rango
+  tabla: gold.kpi_cliente_rfm
+  columna: f_score
+  min: 1
+  max: 5
+  severidad: alta
+  descripcion: scores F en el rango 1..5
+
+- id: G20
+  tipo: rango
+  tabla: gold.kpi_cliente_rfm
+  columna: m_score
+  min: 1
+  max: 5
+  severidad: alta
+  descripcion: scores M en el rango 1..5
+
+- id: G21
+  tipo: aceptados
+  tabla: gold.kpi_cliente_rfm
+  columna: segmento_rfm
+  valores: [Campeones, Leales, En riesgo, Hibernando, Prometedores, Ocasionales]
+  severidad: media
+  descripcion: segmentos RFM dentro del catalogo
+
+- id: G22
+  tipo: unicidad
+  tabla: gold.agg_ventas_mes
+  columnas: [anio_mes, tienda_id]
+  severidad: alta
+  descripcion: agregado mensual con grano mes + tienda
+
+- id: G23
+  tipo: rango
+  tabla: gold.agg_ventas_mes
+  columna: total
+  min: 0
+  severidad: media
+  descripcion: totales mensuales no negativos
+
+- id: G24
+  tipo: rango
+  tabla: gold.agg_margen_producto
+  columna: margen_pct
+  min: -1
+  max: 1
+  severidad: media
+  descripcion: margen porcentual en rango razonable
