@@ -1,0 +1,15 @@
+# datos generados y artefactos locales
+data/raw/
+data/*.duckdb
+data/*.duckdb.wal
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.streamlit/
+
+# sistema
+.DS_Store
+*.log
